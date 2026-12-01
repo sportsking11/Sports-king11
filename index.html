@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPORTS KING</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px Arial,sans-serif;background:#101827;color:#f7fafc}header{background:#17243a;padding:18px;text-align:center}h1{margin:0;color:#f5c542}main{max-width:900px;margin:auto;padding:16px}.panel{background:#1c2b43;border-radius:14px;padding:16px;margin:14px 0}input,select,button{font:inherit;padding:12px;border-radius:8px;border:0;margin:5px 0;max-width:100%}input{width:100%;background:#fff;color:#111}button{background:#f5c542;color:#111;font-weight:bold;cursor:pointer}button.secondary{background:#60738f;color:white}.hidden{display:none}.muted{color:#b8c5d8}.item{padding:12px;border-bottom:1px solid #40516a}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}small{color:#b8c5d8}#message{color:#ffda7a;min-height:22px}
+</style></head><body>
+<header><h1>SPORTS KING</h1><div class="muted">Sports prediction demo • Virtual points only</div></header>
+<main>
+<div id="auth" class="panel"><h2>Login / Register</h2><input id="uid" placeholder="User ID" autocomplete="username"><input id="pwd" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+<div class="row"><button onclick="auth('login')">Login</button><button class="secondary" onclick="auth('register')">Create account</button></div><div id="message"></div></div>
+<div id="app" class="hidden">
+<div class="panel row"><div><b id="welcome"></b><div class="muted">Virtual points: <span id="points">0</span></div></div><button class="secondary" onclick="logout()">Logout</button></div>
+<div class="panel"><h2>Available demo matches</h2><div id="matches"></div></div>
+<div class="panel"><h2>Leaderboard</h2><div id="leaders"></div></div>
+<div id="admin" class="panel hidden"><h2>Admin control</h2><h3>Users</h3><div id="users"></div><h3>Add demo match</h3><input id="sport" placeholder="Sport e.g. Cricket"><input id="title" placeholder="Match title"><button onclick="addMatch()">Add match</button></div>
+</div>
+<p class="muted"><small>Demo only. No deposits, withdrawals, cash prizes, real-money betting or payment processing.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id); async function api(url,body){let r=await fetch(url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Something went wrong');return j}
+async function auth(kind){try{let j=await api('/api/'+kind,{username:$('uid').value,password:$('pwd').value});$('message').textContent='';await load()}catch(e){$('message').textContent=e.message}}
+async function load(){try{let me=await api('/api/me');if(!me.user){$('auth').classList.remove('hidden');$('app').classList.add('hidden');return}$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('welcome').textContent='Hello, '+me.user.username;$('points').textContent=me.user.points;$('admin').classList.toggle('hidden',me.user.role!=='admin');let data=await api('/api/matches');$('matches').innerHTML=data.matches.map(m=>`<div class="item"><b>${esc(m.sport)}: ${esc(m.title)}</b> <small>(${m.status})</small><br>${data.picks.some(p=>p.match_id===m.id)?'Pick submitted':m.status==='open'?`<button onclick="pick(${m.id},'Option A')">Option A</button> <button class="secondary" onclick="pick(${m.id},'Option B')">Option B</button>`:'Closed'}</div>`).join('');let l=await api('/api/leaderboard');$('leaders').innerHTML=l.users.map((u,i)=>`<div class="item">${i+1}. ${esc(u.username)} — ${u.points} pts</div>`).join('')||'No players yet';if(me.user.role==='admin')await loadUsers()}catch(e){$('message').textContent=e.message}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function pick(matchId,selection){try{await api('/api/pick',{matchId,selection});await load()}catch(e){alert(e.message)}}
+async function logout(){await api('/api/logout',{});load()}
+async function loadUsers(){let j=await api('/api/admin/users');$('users').innerHTML=j.users.map(u=>`<div class="item">${esc(u.username)} (${u.role}) — ${u.enabled?'Enabled':'Disabled'} ${u.role==='user'?`<button class="secondary" onclick="toggleUser(${u.id},${!u.enabled})">${u.enabled?'Disable':'Enable'}</button>`:''}</div>`).join('')}
+async function toggleUser(id,enabled){await api('/api/admin/user-status',{id,enabled});loadUsers()}
+async function addMatch(){try{await api('/api/admin/matches',{sport:$('sport').value,title:$('title').value});$('sport').value='';$('title').value='';load()}catch(e){alert(e.message)}}
+load();
+</script></body></html>
